@@ -80,6 +80,7 @@ export function createMcpServer(user: User) {
         mode: z.enum(["add", "set"]).optional().describe("Defaults to add"),
         replace_cart: z.boolean().optional().describe("Empty the cart first. Only if the user agreed."),
         avoid_allergens: z.array(z.string().max(40)).max(20).optional().describe("Allergens the user mentioned that may not be in their profile"),
+        max_total: z.number().positive().optional().describe("The most the user said they would spend on this order. Nothing is added if the total would pass it."),
       },
       outputSchema: out.cartOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },

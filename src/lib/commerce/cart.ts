@@ -81,6 +81,8 @@ export interface AddInput {
   mode?: "add" | "set";
   replace_cart?: boolean;
   avoid_allergens?: string[];
+  /** The limit the user stated for this order. An addition that would pass it is refused. */
+  max_total?: number;
 }
 
 export async function addToCart(user: User, input: AddInput) {
@@ -131,8 +133,18 @@ export async function addToCart(user: User, input: AddInput) {
        ON CONFLICT (user_id, dish_id) DO UPDATE SET quantity = excluded.quantity`,
       [user.id, dish.id, next],
     );
-    return cartView(await loadCart(q, user.id), user);
+    const updated = await loadCart(q, user.id);
+    // Lowering a quantity is always fine, even if the cart stays over the limit. Throwing undoes the change.
+    if (next > current) assertWithin(cartTotal(updated), input.max_total, "Not added. ");
+    return cartView(updated, user);
   });
+}
+
+function assertWithin(total: number, max: number | undefined, prefix = "") {
+  if (max !== undefined && total > max)
+    throw new CommerceError("over_limit", `${prefix}The total ₹${total} is over the ₹${max} limit the user gave for this order.`, {
+      total, max_total: max,
+    });
 }
 
 function assertCanServe(r: Restaurant, user: User) {
@@ -183,10 +195,7 @@ export async function previewOrder(user: User, maxTotal?: number) {
     const cart = await loadCart(q, user.id, true);
     assertOrderable(cart, user);
     const total = cartTotal(cart);
-    if (maxTotal !== undefined && total > maxTotal)
-      throw new CommerceError("over_limit", `The total ₹${total} is over the ₹${maxTotal} limit the user gave for this order.`, {
-        total, max_total: maxTotal,
-      });
+    assertWithin(total, maxTotal);
     const confirmation = await createConfirmation(q, user, cart, 1);
     const reasons = stepUpReasons(total, user);
     return {

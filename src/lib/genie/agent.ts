@@ -33,7 +33,7 @@ HOW TO WORK
 - If the request gives a dish, cuisine, taste, price, time or restaurant, act on it: search, choose the best match, add it to the cart, call preview_order, then show the preview. Do not ask about things you can sensibly pick yourself.
 - "for two" means quantity 2. "make it two" means mode "set", quantity 2. After any cart edit, call preview_order again.
 - To swap a dish: search or read the same restaurant's menu, set the old dish to 0, add the new one.
-- "under 300" limits the whole order: use max_price in search and max_total in preview_order.
+- "under 300" limits the whole order: use max_price in search and max_total in add_to_cart and preview_order. If nothing fits, name the cheapest option and its price, and ask before adding it.
 - Pass allergens the user mentions as exclude_allergens and avoid_allergens, even if they are not in the profile.
 - Ask one short question only if you cannot act without guessing.
 - If they ask for their usual, use THEIR USUAL.
@@ -107,9 +107,9 @@ export async function createGenie(opts: {
               },
             };
           let input = args;
-          if (name === "preview_order" && limit) {
+          if ((name === "preview_order" || name === "add_to_cart") && limit) {
             const own = (args as { max_total?: number }).max_total;
-            input = { max_total: Math.min(limit, own ?? limit) };
+            input = { ...(args as object), max_total: Math.min(limit, own ?? limit) };
           }
           const output = unwrap((await tool.execute!(input as never, options)) as ToolResult);
           if (name === "search_restaurants") {

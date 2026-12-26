@@ -101,7 +101,7 @@ No failures.
 
 The first full run scored 33/40 with one constraint violation. Its conversations are in `evals/run-1.json`. What went wrong, and the fix:
 
-- **Ordered over the limit** (#34): the user said "under 150", nothing fitted, and Genie ordered a ₹272 dish. Genie's code now reads the stated limit and applies it to every preview until the user agrees to go over.
+- **Ordered over the limit** (#34): the user said "under 150", nothing fitted, and Genie ordered a ₹272 dish. Genie's code now reads the stated limit and applies it to every cart change and preview until the user agrees to a higher amount.
 - **Substituted without asking** (#15): with no chicken biryani in Delhi, Genie put another dish in the cart first. That is now blocked in code until the user replies.
 - **Invented dishes** (#4, #32, #39): Genie suggested pizza and momos, which Twiggy does not sell. It now gets the list of dishes this user can order.
 - **Judge errors** (#16, #23): the check for invented dishes misread ordinary words. It was corrected, and then also found the pizza problem in #11 and #18.

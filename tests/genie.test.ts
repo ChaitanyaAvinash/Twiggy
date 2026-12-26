@@ -6,6 +6,7 @@ import type { User } from "@/lib/commerce/types";
 import { createGenie } from "@/lib/genie/agent";
 import { withFallback } from "@/lib/genie/model";
 import { isPlainYes, mustClarify, statedLimit, userNamed } from "@/lib/genie/turn";
+import { addToCart, viewCart } from "@/lib/commerce/cart";
 import { handleMcp } from "@/lib/mcp/handler";
 import { newUser } from "./helpers";
 
@@ -101,10 +102,19 @@ describe("limits and substitutes", () => {
     const { user } = await newUser();
     const add = { tool: "add_to_cart", args: { dish_id: "D0001" } }; // ₹343
     const preview = { tool: "preview_order", args: {} };
-    const one = await turn(user, [], "a dosa under 150", [add, preview, "It is ₹343, over your limit. OK?"]);
-    expect(one.outputs[1].error.code).toBe("over_limit");
-    expect((await turn(user, one.messages, "no", [preview, "."])).outputs[0].error.code).toBe("over_limit");
-    expect((await turn(user, one.messages, "yes", [preview, "."])).outputs[0].confirmation_id).toBeTruthy();
+    const view = { tool: "view_cart", args: {} };
+    const one = await turn(user, [], "a dosa under 150", [add, view, "It is ₹343, over your limit. OK?"]);
+    expect(one.outputs[0].error.code).toBe("over_limit");
+    expect(one.outputs[1].item_count).toBe(0);
+    expect((await turn(user, one.messages, "no", [add, "."])).outputs[0].error.code).toBe("over_limit");
+    expect((await turn(user, one.messages, "yes", [add, preview, "."])).outputs[1].confirmation_id).toBeTruthy();
+  });
+  it("keeps the old cart when a change would pass the limit", async () => {
+    const { user } = await newUser();
+    await addToCart(user, { dish_id: "D0001", quantity: 2 }); // ₹686
+    await expect(addToCart(user, { dish_id: "D0001", max_total: 700 })).rejects.toThrow("over the ₹700 limit");
+    expect((await viewCart(user)).total).toBe(686);
+    expect((await addToCart(user, { dish_id: "D0001", quantity: 1, mode: "set", max_total: 100 })).total).toBe(343);
   });
 });
 
