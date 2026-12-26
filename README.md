@@ -1,5 +1,7 @@
 # Twiggy Genie
 
+**Live:** https://twiggy-kohl.vercel.app (MCP server at `https://twiggy-kohl.vercel.app/mcp`)
+
 Order food from any AI assistant. Twiggy is a small food delivery backend, a remote MCP server, and Genie, a web agent that uses the same MCP tools.
 
 - **Commerce API** at `/api`: search, menus, carts, orders and a delivery simulator.
@@ -20,7 +22,7 @@ npm run dev             # http://localhost:3000
 
 The MCP server and the API work without a model key. Only the chat and the evals need one.
 
-If a Gemini model is out of quota or overloaded, Genie moves to the next one in its list. On a free key, also set `GENIE_RPM=14` so it waits for a slot instead of failing.
+If a Gemini model is out of quota, overloaded or very slow, Genie moves to the next one in its list. On a free key, also set `GENIE_RPM=14` so it waits for a slot instead of failing.
 
 ## Get a test token
 

@@ -99,9 +99,9 @@ describe("model fallback", () => {
     });
     return model;
   };
-  const ask = async (models: Parameters<typeof withFallback>[0]) => {
+  const ask = async (models: Parameters<typeof withFallback>[0], slowStartMs?: number) => {
     const stats = { queuedMs: 0, model: "" };
-    const text = await streamText({ model: withFallback(models, stats), prompt: "hi", maxRetries: 0, onError: () => {} }).text;
+    const text = await streamText({ model: withFallback(models, stats, 0, slowStartMs), prompt: "hi", maxRetries: 0, onError: () => {} }).text;
     return { text, used: stats.model };
   };
   it("moves on when out of quota, and leaves the exhausted model alone", async () => {
@@ -110,6 +110,10 @@ describe("model fallback", () => {
     expect(await ask(models)).toEqual({ text: "hello", used: "b" });
     expect(await ask(models)).toEqual({ text: "again", used: "b" });
     expect(first.doStreamCalls).toHaveLength(1);
+  });
+  it("moves on when a model is too slow to start", async () => {
+    const stuck = new MockLanguageModelV4({ doStream: () => new Promise(() => {}) });
+    expect(await ask([{ id: "e", model: stuck }, { id: "f", model: script(["quick"]) }], 50)).toEqual({ text: "quick", used: "f" });
   });
   it("does not hide other errors behind a second model", async () => {
     const second = script(["hello"]);

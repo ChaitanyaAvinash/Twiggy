@@ -62,8 +62,29 @@ async function waitForSlot(id: string, limit: number) {
   }
 }
 
+class SlowStart extends Error {}
+
+/** Runs a call, giving up if it has not started to answer in time. Once it has, it may take as long as it needs. */
+async function startWithin<T>(ms: number, outer: AbortSignal | undefined, call: (signal: AbortSignal) => PromiseLike<T>): Promise<T> {
+  const slow = new AbortController();
+  const signal = outer ? AbortSignal.any([outer, slow.signal]) : slow.signal;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new SlowStart(`no answer in ${ms} ms`));
+      slow.abort();
+    }, ms);
+  });
+  try {
+    return await Promise.race([call(signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** How long to leave a model alone after this error, or null if another model would not help. */
 export function restMs(error: unknown): number | null {
+  if (error instanceof SlowStart) return 60_000;
   if (!APICallError.isInstance(error)) return null;
   if (error.statusCode === 429) return /per ?day/i.test(`${error.message} ${error.responseBody}`) ? 3_600_000 : 60_000;
   return error.statusCode === 503 || error.statusCode === 529 ? 60_000 : null;
@@ -78,7 +99,7 @@ export interface ModelStats {
 
 type Runnable = ReturnType<typeof wrapLanguageModel>;
 
-export function withFallback(models: { id: string; model: Runnable }[], stats: ModelStats, rpm = 0): LanguageModel {
+export function withFallback(models: { id: string; model: Runnable }[], stats: ModelStats, rpm = 0, slowStartMs = 8000): LanguageModel {
   return wrapLanguageModel({
     model: models[0]!.model,
     middleware: {
@@ -92,14 +113,18 @@ export function withFallback(models: { id: string; model: Runnable }[], stats: M
             stats.queuedMs += Date.now() - start;
           }
           try {
-            const result = await model.doStream(params);
+            // The last model gets all the time it needs: there is nothing left to switch to.
+            const last = i === queue.length - 1;
+            const result = last
+              ? await model.doStream(params)
+              : await startWithin(slowStartMs, params.abortSignal, (abortSignal) => model.doStream({ ...params, abortSignal }));
             stats.model = id;
             return result;
           } catch (e) {
             const rest = restMs(e);
             if (rest) restingUntil.set(id, Date.now() + rest);
             if (!rest || i === queue.length - 1) throw e;
-            console.warn(`${id} is unavailable (${(e as APICallError).statusCode}); using ${queue[i + 1]!.id}`);
+            console.warn(`${id} is unavailable (${(e as APICallError).statusCode ?? (e as Error).message}); using ${queue[i + 1]!.id}`);
           }
         }
         throw new Error("unreachable");

@@ -56,4 +56,4 @@ Passwords use scrypt. Session and MCP tokens are random, stored only as SHA-256 
 
 ## Model fallback
 
-`src/lib/genie/model.ts` tries models in order. One that answers 429 or 503 is left alone for a minute, or an hour if its daily quota is gone, and the next takes over mid-conversation. Other errors are not hidden. The guardrails do not depend on which model is running.
+`src/lib/genie/model.ts` tries models in order. One that answers 429 or 503, or has not started to answer in 8 seconds, is left alone for a minute, or an hour if its daily quota is gone, and the next takes over mid-conversation. Other errors are not hidden. The guardrails do not depend on which model is running.
