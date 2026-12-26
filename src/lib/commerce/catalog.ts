@@ -150,6 +150,7 @@ export async function searchRestaurants(user: User, f: SearchFilters) {
       ...publicRestaurant(r, user),
       delivery_eta_minutes: fastest({ r, dishes }),
       matching_dish_count: dishes.length,
+      lowest_price: cheapest({ dishes }),
       matching_dishes: dishes
         .sort((a, b) =>
           sort === "price" ? a.price - b.price

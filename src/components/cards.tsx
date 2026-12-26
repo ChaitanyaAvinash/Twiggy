@@ -34,8 +34,8 @@ export function Lines({ cart }: { cart: Cart }) {
 }
 
 /** Drawn from the tool result, so the user sees the real cart whatever the model writes. */
-export function PreviewCard({ cart, address, second, onAnswer }: {
-  cart: Cart; address?: string; second?: string[]; onAnswer?: (text: string) => void;
+export function PreviewCard({ cart, address, second, disabled, onAnswer }: {
+  cart: Cart; address?: string; second?: string[]; disabled?: boolean; onAnswer?: (text: string) => void;
 }) {
   return (
     <section className={`rounded-xl border-2 bg-card p-4 ${second ? "border-turmeric" : "border-leaf"}`}>
@@ -49,8 +49,8 @@ export function PreviewCard({ cart, address, second, onAnswer }: {
       {address && <p className="mt-1 text-muted">To {address}</p>}
       {onAnswer && (
         <div className="mt-3 flex gap-2">
-          <button className="btn" onClick={() => onAnswer("Yes")}>Yes, order it</button>
-          <button className="btn-quiet" onClick={() => onAnswer("Not yet, I want to change something")}>Not yet</button>
+          <button className="btn" disabled={disabled} onClick={() => onAnswer("Yes")}>Yes, order it</button>
+          <button className="btn-quiet" disabled={disabled} onClick={() => onAnswer("Not yet, I want to change something")}>Not yet</button>
         </div>
       )}
     </section>

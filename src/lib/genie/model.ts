@@ -48,7 +48,7 @@ function providerModel(info: ModelInfo, id: string) {
 }
 
 const calls = new Map<string, number[]>();
-const restingUntil = new Map<string, number>();
+const resting = new Map<string, { until: number; slow: boolean }>();
 
 /** Keeps this process under GENIE_RPM calls a minute per model, so a free-tier key waits instead of failing. */
 async function waitForSlot(id: string, limit: number) {
@@ -104,30 +104,43 @@ export function withFallback(models: { id: string; model: Runnable }[], stats: M
     model: models[0]!.model,
     middleware: {
       wrapStream: async ({ params }) => {
-        const awake = models.filter((m) => (restingUntil.get(m.id) ?? 0) <= Date.now());
-        const queue = awake.length ? awake : models;
-        for (const [i, { id, model }] of queue.entries()) {
+        const awake = models.filter((m) => (resting.get(m.id)?.until ?? 0) <= Date.now());
+        const tried = new Set<string>();
+        let failure: unknown;
+
+        const attempt = async ({ id, model }: (typeof models)[number], limited: boolean) => {
           if (rpm) {
             const start = Date.now();
             await waitForSlot(id, rpm);
             stats.queuedMs += Date.now() - start;
           }
           try {
-            // The last model gets all the time it needs: there is nothing left to switch to.
-            const last = i === queue.length - 1;
-            const result = last
-              ? await model.doStream(params)
-              : await startWithin(slowStartMs, params.abortSignal, (abortSignal) => model.doStream({ ...params, abortSignal }));
+            const result = limited
+              ? await startWithin(slowStartMs, params.abortSignal, (abortSignal) => model.doStream({ ...params, abortSignal }))
+              : await model.doStream(params);
             stats.model = id;
             return result;
           } catch (e) {
             const rest = restMs(e);
-            if (rest) restingUntil.set(id, Date.now() + rest);
-            if (!rest || i === queue.length - 1) throw e;
-            console.warn(`${id} is unavailable (${(e as APICallError).statusCode ?? (e as Error).message}); using ${queue[i + 1]!.id}`);
+            if (!rest) throw e;
+            if (!limited) tried.add(id);
+            resting.set(id, { until: Date.now() + rest, slow: e instanceof SlowStart });
+            console.warn(`${id} is unavailable: ${(e as APICallError).statusCode ?? (e as Error).message}`);
+            failure = e;
           }
+        };
+
+        for (const [i, m] of awake.entries()) {
+          const result = await attempt(m, i < awake.length - 1);
+          if (result) return result;
         }
-        throw new Error("unreachable");
+        // Nothing quick is left. A model that was only slow still works, so wait for it; with none, try them all once.
+        const slow = models.filter((m) => resting.get(m.id)?.slow && !tried.has(m.id));
+        for (const m of slow.length || awake.length ? slow : models) {
+          const result = await attempt(m, false);
+          if (result) return result;
+        }
+        throw failure;
       },
     },
   });

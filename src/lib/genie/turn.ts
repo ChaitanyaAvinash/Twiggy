@@ -62,11 +62,14 @@ export function userNamed(query: string, text: string): boolean {
   return names.length > 0 && names.every((w) => said.has(w));
 }
 
-const LIMIT = /\b(?:under|below|within|less than|max(?:imum)?|up ?to|at most|not more than|limit(?: is)?(?: of)?|budget(?: is)?(?: of)?)\s*(?:₹|rs\.?|inr)?\s*(\d{2,6})\b(?!\s*(?:min|m\b|km|each|per|a plate|hour))/gi;
+const LIMIT = /(?:(?:not|n['’]t|\bnever|\bno)\s+(?:\w+\s+){0,2}(?:over|above|beyond|more than)|\b(?:under|below|within|less than|max(?:imum)?|up ?to|at most|not more than|limit(?: is)?(?: of)?|budget(?: is)?(?: of)?))\s*(?:₹|rs\.?|inr)?\s*(\d{2,6})\b(?!\s*(?:min|m\b|km|each|per|a plate|hour))/gi;
+
+const amounts = (text: string) => (text.match(/\d[\d,]*/g) ?? []).map((n) => Number(n.replaceAll(",", "")));
 
 /**
  * The spending limit the user last stated for this order. It stops applying once an order is
- * placed, or when the user says a plain yes right after being told the total is over it.
+ * placed, or when the user says a plain yes to a reply that names a higher amount. "Go with your
+ * suggestion" is not agreement to spend more.
  */
 export function statedLimit(messages: UIMessage[]): number | undefined {
   let limit: number | undefined;
@@ -74,7 +77,7 @@ export function statedLimit(messages: UIMessage[]): number | undefined {
   for (const m of messages) {
     if (m.role === "user") {
       const text = textOf(m);
-      if (toldOver && isPlainYes(text)) limit = undefined;
+      if (toldOver && isPlainYes(text) && !/suggest|recommend|best|choose|pick|whatever/i.test(text)) limit = undefined;
       const found = [...text.matchAll(LIMIT)].at(-1);
       if (found) limit = Number(found[1]);
     } else {
@@ -83,7 +86,7 @@ export function statedLimit(messages: UIMessage[]): number | undefined {
         if (p.type !== "dynamic-tool" || p.state !== "output-available") continue;
         const out = p.output as { order_id?: string; error?: { code?: string } } | null;
         if (p.toolName === "place_order" && out?.order_id) limit = undefined;
-        if (out?.error?.code === "over_limit") toldOver = true;
+        if (out?.error?.code === "over_limit") toldOver = amounts(textOf(m)).some((n) => n > (limit ?? Infinity));
       }
     }
   }

@@ -6,7 +6,8 @@ Order food from any AI assistant. Twiggy is a small food delivery backend, a rem
 
 - **Commerce API** at `/api`: search, menus, carts, orders and a delivery simulator.
 - **MCP server** at `/mcp`: Streamable HTTP, one bearer token per user.
-- **Genie** at `/`: streaming chat, a readable tool trace, a live cart and live order tracking.
+- **Storefront** at `/`: restaurants, menus, a cart with checkout, and orders with live tracking.
+- **Genie**, in the same app: streaming chat with a readable tool trace, sharing the same cart.
 
 How it works and why is in [ARCHITECTURE.md](ARCHITECTURE.md).
 

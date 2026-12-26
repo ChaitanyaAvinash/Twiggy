@@ -17,7 +17,7 @@ export const searchOutput = {
   exact_match: z.boolean(),
   total_restaurants: z.number(),
   restaurants: z.array(
-    restaurant.extend({ delivery_eta_minutes: z.number(), matching_dish_count: z.number(), matching_dishes: z.array(dish) }),
+    restaurant.extend({ delivery_eta_minutes: z.number(), matching_dish_count: z.number(), lowest_price: z.number(), matching_dishes: z.array(dish) }),
   ),
   hidden_for_safety: z.array(z.object({ dish: z.string(), reasons: z.array(z.string()) })),
   notes: z.array(z.string()),

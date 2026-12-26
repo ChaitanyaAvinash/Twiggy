@@ -224,6 +224,9 @@ const report = [
 console.log(`\n${report}`);
 
 const lost = results.filter((r) => r.crashed).length;
+// Always kept for reading, whatever happens to the README.
+mkdirSync("evals", { recursive: true });
+writeFileSync("evals/last-run.json", JSON.stringify({ model: modelsUsed, results }, null, 1));
 if (args.write && lost) console.log(`\nNot saved: ${lost} tasks were lost to provider errors, so this run is incomplete.`);
 else if (args.write) {
   mkdirSync("evals", { recursive: true });

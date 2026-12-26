@@ -67,6 +67,22 @@ describe("limits and substitutes", () => {
     expect(limit("two dosas under 200 each")).toBeUndefined();
     expect(limit("dinner under 300", "make that under 500")).toBe(500);
   });
+  it("lifts the limit only for a yes to a stated higher price", () => {
+    const over = (text: string) => ({
+      id: "a", role: "assistant",
+      parts: [
+        { type: "dynamic-tool", toolName: "preview_order", toolCallId: "1", state: "output-available", input: {}, output: { error: { code: "over_limit" } } },
+        { type: "text", text },
+      ],
+    }) as UIMessage;
+    const start = says("a dessert under 150");
+    expect(statedLimit([start, over("It is ₹270, over your limit. OK?"), says("yes")])).toBeUndefined();
+    expect(statedLimit([start, over("I found a few options. Shall I go on?"), says("yes")])).toBe(150);
+    expect(statedLimit([start, over("It is ₹270, over your limit. OK?"), says("Yes, go with your best suggestion.")])).toBe(150);
+    expect(statedLimit([start, over("It is ₹1,270. OK?"), says("yes"), says("No, I cannot go over ₹150.")])).toBe(150);
+    expect(statedLimit([says("dinner, no more than 400")])).toBe(400);
+    expect(statedLimit([says("I can go over 150")])).toBeUndefined();
+  });
   it("tells a named dish from a mood", () => {
     expect(userNamed("chicken biryani", "chicken biryani for two")).toBe(true);
     expect(userNamed("Spice House 7", "order from Spice House 7, whatever they recommend")).toBe(true);
@@ -114,6 +130,13 @@ describe("model fallback", () => {
   it("moves on when a model is too slow to start", async () => {
     const stuck = new MockLanguageModelV4({ doStream: () => new Promise(() => {}) });
     expect(await ask([{ id: "e", model: stuck }, { id: "f", model: script(["quick"]) }], 50)).toEqual({ text: "quick", used: "f" });
+  });
+  it("goes back to a slow model when the others are out of quota", async () => {
+    let calls = 0;
+    const answer = script(["late but fine"]);
+    const slow = new MockLanguageModelV4({ doStream: (o) => (calls++ ? answer.doStream(o) : new Promise(() => {})) });
+    const models = [{ id: "g", model: slow }, { id: "h", model: failing(429, "PerDay") }];
+    expect(await ask(models, 50)).toEqual({ text: "late but fine", used: "g" });
   });
   it("does not hide other errors behind a second model", async () => {
     const second = script(["hello"]);
